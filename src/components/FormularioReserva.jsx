@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useReservas } from '../context/ReservasContext.jsx'
 import CalendarioMensual from './CalendarioMensual.jsx'
-import { ADELANTO_POR_PERSONA, datosPago, horarios, metodosPago } from '../data/datos.js'
+import { horarios } from '../data/datos.js'
+import { useConfiguracion } from '../hooks/useConfiguracion.js'
 import {
   DURACION_MIN,
   fechaISO,
@@ -12,16 +13,7 @@ import {
   mesasOcupadas,
 } from '../utils/reservas.js'
 
-/*
-  Formulario de reserva: lo usan el cliente (/reservar) y el administrador.
-
-  Props:
-    onGuardar      -> recibe los datos y devuelve { ok, mensaje }
-    textoBoton     -> texto del botón
-    mostrarConteo  -> el calendario muestra cuántas reservas tiene cada día (solo admin)
-    reservaInicial -> (opcional) si se envía, el formulario EDITA esa reserva
-*/
-
+// Valores iniciales del formulario
 const datosVacios = () => ({
   cliente: '',
   telefono: '',
@@ -31,11 +23,11 @@ const datosVacios = () => ({
   personas: 2,
   mesa: '',
   comentarios: '',
-  metodo: metodosPago[0],
+  metodo: '',
   operacion: '',
 })
 
-// Datos del formulario cuando se edita una reserva
+// Datos de una reserva existente para editarla
 const datosDeReserva = (r) => ({
   cliente: r.cliente,
   telefono: r.telefono,
@@ -45,10 +37,11 @@ const datosDeReserva = (r) => ({
   personas: r.personas,
   mesa: r.mesa,
   comentarios: r.comentarios || '',
-  metodo: metodosPago[0],
+  metodo: '',
   operacion: '',
 })
 
+// Formulario para crear o editar una reserva
 export default function FormularioReserva({
   onGuardar,
   textoBoton = 'Confirmar reserva',
@@ -56,34 +49,30 @@ export default function FormularioReserva({
   reservaInicial = null,
 }) {
   const { reservas, mesas } = useReservas()
+  const { adelantoPorPersona, metodosPago, pago } = useConfiguracion()
   const editando = Boolean(reservaInicial)
 
-  // useState: datos del formulario, mesas ocupadas y aviso
   const [datos, setDatos] = useState(editando ? datosDeReserva(reservaInicial) : datosVacios())
   const [ocupadas, setOcupadas] = useState([])
   const [aviso, setAviso] = useState(null)
+  const [enviando, setEnviando] = useState(false)
 
-  // Al editar, la reserva no debe contarse a sí misma como "ocupada"
   const reservasVisibles = editando ? reservas.filter((r) => r.id !== reservaInicial.id) : reservas
 
-  // ¿Hay una mesa disponible y libre a esa hora, y aún no pasó?
   const horaLibre = (hora) =>
     (editando || !horaPasada(datos.fecha, hora)) &&
     horaDisponible(reservasVisibles, datos.fecha, hora, datos.personas, mesas)
 
-  // useEffect 1: recalcula las mesas ocupadas al cambiar fecha u hora
   useEffect(() => {
     setOcupadas(datos.hora ? mesasOcupadas(reservasVisibles, datos.fecha, datos.hora) : [])
   }, [reservas, datos.fecha, datos.hora])
 
-  // useEffect 2: si la hora elegida ya no está libre, se deselecciona
   useEffect(() => {
     if (datos.hora && !horaLibre(datos.hora)) {
       setDatos((anteriores) => ({ ...anteriores, hora: '' }))
     }
   }, [reservas, mesas, datos.fecha, datos.hora, datos.personas])
 
-  // useEffect 3: si la mesa elegida ya no sirve (ocupada, pequeña o no disponible), se deselecciona
   useEffect(() => {
     const mesaElegida = mesas.find((m) => m.id === Number(datos.mesa))
     if (
@@ -101,25 +90,28 @@ export default function FormularioReserva({
     setAviso(null)
   }
 
-  const elegirFecha = (fecha) => {
-    setDatos({ ...datos, fecha })
+  const elegirFecha = useCallback((fecha) => {
+    setDatos((anteriores) => ({ ...anteriores, fecha }))
     setAviso(null)
-  }
+  }, [])
 
   const elegirHora = (hora) => {
     setDatos({ ...datos, hora })
     setAviso(null)
   }
 
-  const enviar = (e) => {
+  const enviar = async (e) => {
     e.preventDefault()
-    const resultado = onGuardar(datos)
+    setEnviando(true)
+    const metodo = metodosPago.includes(datos.metodo) ? datos.metodo : metodosPago[0] || ''
+    const resultado = await onGuardar({ ...datos, metodo })
+    setEnviando(false)
     setAviso({ tipo: resultado.ok ? 'success' : 'danger', texto: resultado.mensaje })
     if (resultado.ok && !editando) setDatos({ ...datosVacios(), fecha: datos.fecha })
   }
 
   const duracionTexto = `${Math.floor(DURACION_MIN / 60)} h ${DURACION_MIN % 60} min`
-  const montoAdelanto = Number(datos.personas) * ADELANTO_POR_PERSONA
+  const montoAdelanto = Number(datos.personas) * adelantoPorPersona
 
   return (
     <form onSubmit={enviar}>
@@ -221,7 +213,6 @@ export default function FormularioReserva({
             value={datos.comentarios} onChange={cambiar}></textarea>
         </div>
 
-        {/* Pago por adelanto (solo al crear la reserva) */}
         {!editando && (
           <div className="col-12">
             <div className="card border-warning bg-warning-subtle">
@@ -230,14 +221,14 @@ export default function FormularioReserva({
                   <i className="bi bi-cash-coin me-2"></i>Pago por adelanto: S/ {montoAdelanto.toFixed(2)}
                 </h6>
                 <p className="small mb-3">
-                  Para aprobar tu reserva se paga un adelanto de S/ {ADELANTO_POR_PERSONA} por persona.
-                  Paga al número <strong>{datosPago.numero}</strong> a nombre de <strong>{datosPago.titular}</strong> y
+                  Para aprobar tu reserva se paga un adelanto de S/ {adelantoPorPersona} por persona.
+                  Paga al número <strong>{pago.numero}</strong> a nombre de <strong>{pago.titular}</strong> y
                   escribe aquí el código de operación. El restaurante verificará el pago y confirmará tu reserva.
                 </p>
                 <div className="row g-2">
                   <div className="col-md-5">
                     <label htmlFor="metodo" className="form-label fw-bold small mb-1">Método de pago</label>
-                    <select id="metodo" name="metodo" className="form-select" value={datos.metodo} onChange={cambiar}>
+                    <select id="metodo" name="metodo" className="form-select" value={metodosPago.includes(datos.metodo) ? datos.metodo : metodosPago[0] || ''} onChange={cambiar}>
                       {metodosPago.map((m) => <option key={m}>{m}</option>)}
                     </select>
                   </div>
@@ -259,8 +250,11 @@ export default function FormularioReserva({
         )}
 
         <div className="col-12 d-grid">
-          <button type="submit" className="btn btn-warning btn-lg fw-bold">
-            <i className="bi bi-calendar-check me-2"></i>{textoBoton}
+          <button type="submit" className="btn btn-warning btn-lg fw-bold" disabled={enviando}>
+            {enviando
+              ? <span className="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+              : <i className="bi bi-calendar-check me-2"></i>}
+            {enviando ? 'Enviando...' : textoBoton}
           </button>
         </div>
       </div>

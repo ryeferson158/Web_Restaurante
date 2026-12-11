@@ -1,27 +1,28 @@
-export const APERTURA = '09:00'     // primera hora de llegada
-export const CIERRE = '22:00'       // el restaurante cierra
-export const INTERVALO_MIN = 30     // se puede llegar cada 30 minutos (13:00, 13:30, 14:00...)
-export const DURACION_MIN = 90      // cada reserva ocupa la mesa 1 hora y 30 minutos
+// Horario y duración de las reservas
+export const APERTURA = '09:00'
+export const CIERRE = '22:00'
+export const INTERVALO_MIN = 30
+export const DURACION_MIN = 90
 
-// "13:30" -> 810 (minutos desde las 00:00)
+// Convierte "13:30" a minutos desde las 00:00
 export function aMinutos(hora) {
   const [h, m] = hora.split(':').map(Number)
   return h * 60 + m
 }
 
-// 810 -> "13:30"
+// Convierte minutos a formato "13:30"
 export function aHora(minutos) {
   const h = String(Math.floor(minutos / 60)).padStart(2, '0')
   const m = String(minutos % 60).padStart(2, '0')
   return `${h}:${m}`
 }
 
-// Hora en la que termina una reserva que empieza a "hora". Ej: "13:00" -> "14:30"
+// Hora en que termina una reserva
 export function horaFin(hora) {
   return aHora(aMinutos(hora) + DURACION_MIN)
 }
 
-// Lista de horas de llegada: 09:00, 09:30 ... hasta la última que alcanza a terminar antes del cierre
+// Horas de llegada disponibles durante el día
 export function generarHorarios() {
   const lista = []
   for (let min = aMinutos(APERTURA); min + DURACION_MIN <= aMinutos(CIERRE); min += INTERVALO_MIN) {
@@ -30,7 +31,7 @@ export function generarHorarios() {
   return lista
 }
 
-// Devuelve una fecha en formato "2026-10-27". offsetDias = 0 es hoy, 1 es mañana...
+// Fecha en formato AAAA-MM-DD (0 = hoy)
 export function fechaISO(offsetDias = 0) {
   const d = new Date()
   d.setDate(d.getDate() + offsetDias)
@@ -40,7 +41,7 @@ export function fechaISO(offsetDias = 0) {
   return `${anio}-${mes}-${dia}`
 }
 
-// "2026-10-27" -> "mar, 27 oct"
+// Fecha legible para mostrar en pantalla
 export function formatearFecha(iso) {
   return new Date(iso + 'T00:00:00').toLocaleDateString('es-PE', {
     weekday: 'short',
@@ -49,14 +50,14 @@ export function formatearFecha(iso) {
   })
 }
 
-// Dos reservas se cruzan si una empieza antes de que la otra termine
+// Indica si dos horas de reserva se superponen
 function seCruzan(horaA, horaB) {
   const a = aMinutos(horaA)
   const b = aMinutos(horaB)
   return a < b + DURACION_MIN && b < a + DURACION_MIN
 }
 
-// ¿Esa mesa ya está ocupada en ese momento? (las canceladas no cuentan)
+// Indica si la mesa ya está ocupada en esa fecha y hora
 export function hayConflicto(reservas, { fecha, hora, mesa }) {
   return reservas.some(
     (r) =>
@@ -67,14 +68,14 @@ export function hayConflicto(reservas, { fecha, hora, mesa }) {
   )
 }
 
-// Lista de números de mesa ocupadas si alguien llega a esa fecha y hora
+// Números de mesa ocupadas a una fecha y hora
 export function mesasOcupadas(reservas, fecha, hora) {
   return reservas
     .filter((r) => r.estado !== 'Cancelada' && r.fecha === fecha && seCruzan(r.hora, hora))
     .map((r) => Number(r.mesa))
 }
 
-// ¿Queda al menos una mesa disponible, libre y con capacidad suficiente a esa hora?
+// Indica si queda alguna mesa libre con capacidad suficiente
 export function horaDisponible(reservas, fecha, hora, personas, mesas) {
   const ocupadas = mesasOcupadas(reservas, fecha, hora)
   return mesas.some(
@@ -82,26 +83,26 @@ export function horaDisponible(reservas, fecha, hora, personas, mesas) {
   )
 }
 
-// ¿El adelanto ya fue verificado? (las reservas antiguas sin pago se consideran verificadas)
+// Indica si el adelanto ya fue verificado
 export function pagoVerificado(reserva) {
   return !reserva.pago || reserva.pago.estado === 'Verificado'
 }
 
-// ¿Esa hora ya pasó? (solo importa cuando la fecha es hoy)
+// Indica si la hora ya pasó
 export function horaPasada(fecha, hora) {
   if (fecha !== fechaISO(0)) return false
   const ahora = new Date()
   return aMinutos(hora) <= ahora.getHours() * 60 + ahora.getMinutes()
 }
 
-// ¿Ya terminó el tiempo de la mesa reservada? (hora de llegada + 1 h 30 min)
+// Indica si ya terminó el tiempo de la reserva
 export function reservaTerminada(reserva, ahora = new Date()) {
   const [anio, mes, dia] = reserva.fecha.split('-').map(Number)
   const fin = new Date(anio, mes - 1, dia, 0, aMinutos(reserva.hora) + DURACION_MIN)
   return fin <= ahora
 }
 
-// Pasada la hora: Confirmada -> Completada, Pendiente -> Vencida
+// Estado de la reserva según la hora actual
 export function estadoActual(reserva, ahora = new Date()) {
   if (reserva.estado === 'Cancelada' || !reservaTerminada(reserva, ahora)) return reserva.estado
   return reserva.estado === 'Confirmada' ? 'Completada' : 'Vencida'
@@ -112,7 +113,7 @@ export function reservasDelDia(reservas, fecha) {
   return reservas.filter((r) => r.fecha === fecha && r.estado !== 'Cancelada')
 }
 
-// Ordena por fecha y hora (de la más próxima a la más lejana)
+// Ordena de la más próxima a la más lejana
 export function ordenarPorFecha(reservas) {
   return [...reservas].sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora))
 }

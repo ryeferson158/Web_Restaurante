@@ -1,83 +1,86 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import {
-  ADELANTO_POR_PERSONA,
-  mesasIniciales,
-  platosIniciales,
-  promocionesIniciales,
-  reservasIniciales,
-} from '../data/datos.js'
-import { estadoActual, hayConflicto, pagoVerificado } from '../utils/reservas.js'
-
-/*
-  Estado compartido entre el sitio del cliente y el panel del administrador.
-  Aquí viven: reservas, mesas, platos y promociones.
-  Todo se guarda en localStorage para que no se pierda al recargar.
-*/
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from 'react'
+import { api, borrarToken, guardarToken, obtenerToken } from '../api/api.js'
+import { estadoActual, hayConflicto } from '../utils/reservas.js'
+import { estadoInicial, reservasReducer } from './reservasReducer.js'
 
 const ReservasContext = createContext(null)
 
-function leer(clave, valorInicial) {
-  try {
-    const guardado = localStorage.getItem(clave)
-    return guardado ? JSON.parse(guardado) : valorInicial
-  } catch {
-    return valorInicial
-  }
-}
+const CADA_CUANTO_ACTUALIZAR = 10000
 
-// Guarda en el navegador (si no hay espacio, la página no se rompe)
-function guardar(clave, valor) {
-  try {
-    localStorage.setItem(clave, JSON.stringify(valor))
-  } catch {
-    console.warn('No se pudo guardar en el navegador (¿imagen muy pesada?)')
-  }
-}
-
+// Datos y acciones compartidos por toda la aplicación
 export function ReservasProvider({ children }) {
-  // useState: aquí viven los datos
-  const [reservasGuardadas, setReservas] = useState(() => leer('rincon_reservas_v2', reservasIniciales()))
-  const [mesas, setMesas] = useState(() => leer('rincon_mesas', mesasIniciales))
-  const [platos, setPlatos] = useState(() => leer('rincon_platos', platosIniciales))
-  const [promociones, setPromociones] = useState(() => leer('rincon_promociones', promocionesIniciales))
+  const [estado, dispatch] = useReducer(reservasReducer, null, () => ({
+    ...estadoInicial,
+    autenticado: Boolean(obtenerToken()),
+  }))
+  const { reservas: reservasGuardadas, mesas, autenticado } = estado
 
-  // useEffect: cada vez que cambian, se guardan en el navegador
-  useEffect(() => { guardar('rincon_reservas_v2', reservasGuardadas) }, [reservasGuardadas])
-  useEffect(() => { guardar('rincon_mesas', mesas) }, [mesas])
-  useEffect(() => { guardar('rincon_platos', platos) }, [platos])
-  useEffect(() => { guardar('rincon_promociones', promociones) }, [promociones])
+  // Carga los datos desde el servidor
+  const recargar = useCallback(async () => {
+    try {
+      const [reservas, mesas, platos, promociones] = await Promise.all([
+        api.get('reservas.php'),
+        api.get('mesas.php'),
+        api.get('platos.php'),
+        api.get('promociones.php'),
+      ])
+      dispatch({ type: 'CARGA_OK', datos: { reservas, mesas, platos, promociones } })
+    } catch (e) {
+      if (e.estado === 401 && obtenerToken()) {
 
-  // useEffect: actualiza la hora cada minuto para cambiar el estado de las reservas
+        borrarToken()
+        dispatch({ type: 'SESION', valor: false })
+        return recargar()
+      }
+      dispatch({ type: 'CARGA_ERROR', mensaje: e.message })
+    }
+  }, [])
+
+  useEffect(() => {
+    recargar()
+    const reloj = setInterval(() => {
+      if (!document.hidden) recargar()
+    }, CADA_CUANTO_ACTUALIZAR)
+    return () => clearInterval(reloj)
+  }, [recargar])
+
   const [ahora, setAhora] = useState(() => new Date())
   useEffect(() => {
     const reloj = setInterval(() => setAhora(new Date()), 60000)
     return () => clearInterval(reloj)
   }, [])
 
-  // Lo que ven las pantallas: las reservas con su estado según la hora actual
   const reservas = useMemo(
     () => reservasGuardadas.map((r) => ({ ...r, estado: estadoActual(r, ahora) })),
     [reservasGuardadas, ahora]
   )
 
-  // useEffect: sincroniza los cambios entre pestañas abiertas
-  useEffect(() => {
-    const alCambiar = (e) => {
-      if (!e.newValue) return
-      if (e.key === 'rincon_reservas_v2') setReservas(JSON.parse(e.newValue))
-      if (e.key === 'rincon_mesas') setMesas(JSON.parse(e.newValue))
-      if (e.key === 'rincon_platos') setPlatos(JSON.parse(e.newValue))
-      if (e.key === 'rincon_promociones') setPromociones(JSON.parse(e.newValue))
+  const notificar = useCallback((tipo, texto) => dispatch({ type: 'AVISO', tipo, texto }), [])
+  const cerrarAviso = useCallback(() => dispatch({ type: 'AVISO_CERRAR' }), [])
+
+  // Inicia sesión del administrador
+  const iniciarSesion = useCallback(async (usuario, clave) => {
+    try {
+      const { token } = await api.post('login.php', { usuario, clave })
+      guardarToken(token)
+      dispatch({ type: 'SESION', valor: true })
+      await recargar()
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, mensaje: e.message }
     }
-    window.addEventListener('storage', alCambiar)
-    return () => window.removeEventListener('storage', alCambiar)
-  }, [])
+  }, [recargar])
 
-  // ---------------- RESERVAS ----------------
+  // Cierra la sesión del administrador
+  const cerrarSesion = useCallback(async () => {
+    try { await api.delete('login.php') } catch {  }
+    borrarToken()
+    dispatch({ type: 'SESION', valor: false })
+    recargar()
+  }, [recargar])
 
-  // Revisa que la reserva sea válida. Devuelve un error { ok:false, mensaje } o null si está bien.
-  // excluirId sirve al EDITAR: la reserva no debe chocar consigo misma.
-  const validarReserva = (datos, excluirId = null) => {
+  // Valida la reserva antes de enviarla
+  const validarReserva = useCallback((datos, excluirId = null) => {
     const mesa = Number(datos.mesa)
     const personas = Number(datos.personas)
     const infoMesa = mesas.find((m) => m.id === mesa)
@@ -91,7 +94,6 @@ export function ReservasProvider({ children }) {
     if (personas > infoMesa.capacidad) {
       return { ok: false, mensaje: `${infoMesa.nombre} solo admite ${infoMesa.capacidad} personas.` }
     }
-    // Evita duplicados: la mesa no puede estar ocupada a esa hora
     if (hayConflicto(otras, { fecha: datos.fecha, hora: datos.hora, mesa })) {
       return {
         ok: false,
@@ -99,171 +101,212 @@ export function ReservasProvider({ children }) {
       }
     }
     return null
-  }
+  }, [mesas, reservasGuardadas])
 
-  // Registra una reserva (el cliente la crea 'Pendiente', el admin 'Confirmada').
-  // Siempre lleva un adelanto: el cliente lo paga y el admin lo verifica antes de aprobar.
-  const agregarReserva = (datos, estado = 'Pendiente') => {
+  // Registra una reserva
+  const agregarReserva = useCallback(async (datos, estadoReserva = 'Pendiente') => {
     const error = validarReserva(datos)
     if (error) return error
     if (!datos.metodo || !String(datos.operacion || '').trim()) {
       return { ok: false, mensaje: 'Escribe el código de operación de tu pago de adelanto.' }
     }
-
-    const personas = Number(datos.personas)
-    const nueva = {
-      id: Date.now(),
-      cliente: datos.cliente.trim(),
-      telefono: datos.telefono,
-      correo: datos.correo,
-      fecha: datos.fecha,
-      hora: datos.hora,
-      personas,
-      mesa: Number(datos.mesa),
-      comentarios: datos.comentarios || '',
-      estado,
-      pago: {
-        monto: personas * ADELANTO_POR_PERSONA,
-        metodo: datos.metodo,
-        operacion: String(datos.operacion).trim(),
-        // Si la crea el admin, el pago ya lo recibió; si la crea el cliente, falta verificarlo
-        estado: estado === 'Confirmada' ? 'Verificado' : 'Por verificar',
-      },
+    try {
+      const nueva = await api.post('reservas.php', { ...datos, estado: estadoReserva })
+      dispatch({ type: 'RESERVA_GUARDADA', item: nueva })
+      return { ok: true, mensaje: 'Reserva registrada correctamente.' }
+    } catch (e) {
+      recargar()
+      return { ok: false, mensaje: e.message }
     }
-    setReservas((anteriores) => [nueva, ...anteriores])
-    return { ok: true, mensaje: 'Reserva registrada correctamente.' }
-  }
+  }, [validarReserva, recargar])
 
-  // Corrige los datos de una reserva (por ejemplo, si el cliente se equivocó)
-  const editarReserva = (id, datos) => {
+  // Corrige los datos de una reserva
+  const editarReserva = useCallback(async (id, datos) => {
     const actual = reservas.find((r) => r.id === id)
     if (!actual || (actual.estado !== 'Pendiente' && actual.estado !== 'Confirmada')) {
       return { ok: false, mensaje: 'Esta reserva ya no se puede editar.' }
     }
     const error = validarReserva(datos, id)
     if (error) return error
-
-    setReservas((anteriores) =>
-      anteriores.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              cliente: datos.cliente.trim(),
-              telefono: datos.telefono,
-              correo: datos.correo,
-              fecha: datos.fecha,
-              hora: datos.hora,
-              personas: Number(datos.personas),
-              mesa: Number(datos.mesa),
-              comentarios: datos.comentarios || '',
-            }
-          : r
-      )
-    )
-    return { ok: true, mensaje: 'Reserva actualizada.' }
-  }
-
-  // Aprobar solo se puede si el adelanto ya fue verificado
-  const cambiarEstado = (id, estado) => {
-    setReservas((anteriores) =>
-      anteriores.map((r) => {
-        if (r.id !== id) return r
-        if (estado === 'Confirmada' && !pagoVerificado(r)) return r
-        return { ...r, estado }
-      })
-    )
-  }
-
-  const verificarPago = (id) => {
-    setReservas((anteriores) =>
-      anteriores.map((r) => (r.id === id && r.pago ? { ...r, pago: { ...r.pago, estado: 'Verificado' } } : r))
-    )
-  }
-
-  // ---------------- MESAS (CRUD) ----------------
-
-  const nombreRepetido = (nombre, excluirId = null) =>
-    mesas.some((m) => m.id !== excluirId && m.nombre.trim().toLowerCase() === nombre.trim().toLowerCase())
-
-  // Reservas que todavía están vigentes en una mesa
-  const reservasVigentes = (idMesa) =>
-    reservas.filter((r) => Number(r.mesa) === idMesa && (r.estado === 'Pendiente' || r.estado === 'Confirmada'))
-
-  const agregarMesa = (datos) => {
-    if (nombreRepetido(datos.nombre)) return { ok: false, mensaje: 'Ya existe una mesa con ese nombre.' }
-    const id = Math.max(0, ...mesas.map((m) => m.id)) + 1
-    const nueva = {
-      id,
-      nombre: datos.nombre.trim(),
-      capacidad: Number(datos.capacidad),
-      zona: datos.zona.trim(),
-      estado: datos.estado,
+    try {
+      const editada = await api.put(`reservas.php?id=${id}`, { ...datos, accion: 'editar' })
+      dispatch({ type: 'RESERVA_GUARDADA', item: editada })
+      return { ok: true, mensaje: 'Reserva actualizada.' }
+    } catch (e) {
+      return { ok: false, mensaje: e.message }
     }
-    setMesas((anteriores) => [...anteriores, nueva])
-    return { ok: true, mensaje: 'Mesa agregada.' }
-  }
+  }, [reservas, validarReserva])
 
-  const editarMesa = (id, datos) => {
-    if (nombreRepetido(datos.nombre, id)) return { ok: false, mensaje: 'Ya existe otra mesa con ese nombre.' }
-    if (reservasVigentes(id).some((r) => r.personas > Number(datos.capacidad))) {
-      return { ok: false, mensaje: 'Hay reservas vigentes con más personas que esa capacidad.' }
+  // Cambia el estado de la reserva
+  const cambiarEstado = useCallback(async (id, nuevoEstado) => {
+    try {
+      const r = await api.put(`reservas.php?id=${id}`, { accion: 'estado', estado: nuevoEstado })
+      dispatch({ type: 'RESERVA_GUARDADA', item: r })
+      notificar('success', nuevoEstado === 'Confirmada' ? 'Reserva aprobada.' : 'Reserva anulada. La mesa quedó libre.')
+    } catch (e) {
+      notificar('danger', e.message)
     }
-    setMesas((anteriores) =>
-      anteriores.map((m) =>
-        m.id === id
-          ? { ...m, nombre: datos.nombre.trim(), capacidad: Number(datos.capacidad), zona: datos.zona.trim(), estado: datos.estado }
-          : m
-      )
-    )
-    return { ok: true, mensaje: 'Mesa actualizada.' }
-  }
+  }, [notificar])
 
-  const cambiarEstadoMesa = (id, estado) => {
-    setMesas((anteriores) => anteriores.map((m) => (m.id === id ? { ...m, estado } : m)))
-  }
-
-  const eliminarMesa = (id) => {
-    if (reservasVigentes(id).length > 0) {
-      return {
-        ok: false,
-        mensaje: 'No se puede eliminar: tiene reservas pendientes o confirmadas. Anúlalas primero o cambia el estado de la mesa.',
-      }
+  // Marca el adelanto como verificado
+  const verificarPago = useCallback(async (id) => {
+    try {
+      const r = await api.put(`reservas.php?id=${id}`, { accion: 'verificar_pago' })
+      dispatch({ type: 'RESERVA_GUARDADA', item: r })
+      notificar('success', 'Pago verificado. Ya puedes aprobar la reserva.')
+    } catch (e) {
+      notificar('danger', e.message)
     }
-    setMesas((anteriores) => anteriores.filter((m) => m.id !== id))
-    return { ok: true, mensaje: 'Mesa eliminada.' }
-  }
+  }, [notificar])
 
-  // ---------------- PLATOS Y PROMOCIONES ----------------
+  // Crea una mesa
+  const agregarMesa = useCallback(async (datos) => {
+    try {
+      const mesa = await api.post('mesas.php', datos)
+      dispatch({ type: 'MESA_GUARDADA', item: mesa })
+      return { ok: true, mensaje: 'Mesa agregada.' }
+    } catch (e) {
+      return { ok: false, mensaje: e.message }
+    }
+  }, [])
 
-  const cambiarDisponibilidadPlato = (id) => {
-    setPlatos((anteriores) =>
-      anteriores.map((p) => (p.id === id ? { ...p, disponible: !p.disponible } : p))
-    )
-  }
+  // Edita una mesa
+  const editarMesa = useCallback(async (id, datos) => {
+    try {
+      const mesa = await api.put(`mesas.php?id=${id}`, datos)
+      dispatch({ type: 'MESA_GUARDADA', item: mesa })
+      return { ok: true, mensaje: 'Mesa actualizada.' }
+    } catch (e) {
+      return { ok: false, mensaje: e.message }
+    }
+  }, [])
 
-  // Agrega un plato (aparece en la carta del cliente)
-  const agregarPlato = (datos) => {
-    const nuevo = { id: Date.now(), ...datos, imagen: datos.imagen || '/imagen/plato1.jpg', disponible: true }
-    setPlatos((anteriores) => [...anteriores, nuevo])
-  }
+  const cambiarEstadoMesa = useCallback(async (id, nuevoEstado) => {
+    const resultado = await editarMesa(id, { estado: nuevoEstado })
+    if (!resultado.ok) notificar('danger', resultado.mensaje)
+  }, [editarMesa, notificar])
 
-  // Agrega una promoción (aparece en /promociones)
-  const agregarPromocion = (datos) => {
-    const nueva = { id: Date.now(), ...datos, imagen: datos.imagen || '/imagen/promocion1.jpg' }
-    setPromociones((anteriores) => [...anteriores, nueva])
-  }
+  // Elimina una mesa
+  const eliminarMesa = useCallback(async (id) => {
+    try {
+      await api.delete(`mesas.php?id=${id}`)
+      dispatch({ type: 'MESA_ELIMINADA', id })
+      return { ok: true, mensaje: 'Mesa eliminada.' }
+    } catch (e) {
+      return { ok: false, mensaje: e.message }
+    }
+  }, [])
 
-  const valor = {
-    reservas, mesas, platos, promociones,
+  const cambiarDisponibilidadPlato = useCallback(async (id, disponible) => {
+    try {
+      const plato = await api.put(`platos.php?id=${id}`, { disponible })
+      dispatch({ type: 'PLATO_GUARDADO', item: plato })
+      notificar('success', plato.disponible ? 'Plato disponible otra vez.' : 'Plato marcado como agotado.')
+    } catch (e) {
+      notificar('danger', e.message)
+    }
+  }, [notificar])
+
+  // Crea un plato
+  const agregarPlato = useCallback(async (datos) => {
+    try {
+      const plato = await api.post('platos.php', datos)
+      dispatch({ type: 'PLATO_GUARDADO', item: plato })
+      notificar('success', 'Plato agregado a la carta.')
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, mensaje: e.message }
+    }
+  }, [notificar])
+
+  // Edita un plato
+  const editarPlato = useCallback(async (id, datos) => {
+    try {
+      const plato = await api.put(`platos.php?id=${id}`, datos)
+      dispatch({ type: 'PLATO_GUARDADO', item: plato })
+      notificar('success', 'Plato actualizado.')
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, mensaje: e.message }
+    }
+  }, [notificar])
+
+  // Elimina un plato
+  const eliminarPlato = useCallback(async (id) => {
+    try {
+      await api.delete(`platos.php?id=${id}`)
+      dispatch({ type: 'PLATO_ELIMINADO', id })
+      notificar('success', 'Plato eliminado de la carta.')
+      return { ok: true }
+    } catch (e) {
+      notificar('danger', e.message)
+      return { ok: false, mensaje: e.message }
+    }
+  }, [notificar])
+
+  // Crea una promoción
+  const agregarPromocion = useCallback(async (datos) => {
+    try {
+      const promo = await api.post('promociones.php', datos)
+      dispatch({ type: 'PROMOCION_GUARDADA', item: promo })
+      notificar('success', 'Promoción agregada.')
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, mensaje: e.message }
+    }
+  }, [notificar])
+
+  // Edita una promoción
+  const editarPromocion = useCallback(async (id, datos) => {
+    try {
+      const promo = await api.put(`promociones.php?id=${id}`, datos)
+      dispatch({ type: 'PROMOCION_GUARDADA', item: promo })
+      notificar('success', 'Promoción actualizada.')
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, mensaje: e.message }
+    }
+  }, [notificar])
+
+  // Elimina una promoción
+  const eliminarPromocion = useCallback(async (id) => {
+    try {
+      await api.delete(`promociones.php?id=${id}`)
+      dispatch({ type: 'PROMOCION_ELIMINADA', id })
+      notificar('success', 'Promoción eliminada.')
+      return { ok: true }
+    } catch (e) {
+      notificar('danger', e.message)
+      return { ok: false, mensaje: e.message }
+    }
+  }, [notificar])
+
+  const valor = useMemo(() => ({
+    reservas,
+    mesas,
+    platos: estado.platos,
+    promociones: estado.promociones,
+    cargando: estado.cargando,
+    actualizadoEn: estado.actualizadoEn,
+    error: estado.error,
+    autenticado,
+    aviso: estado.aviso,
+    recargar, notificar, cerrarAviso, iniciarSesion, cerrarSesion,
     agregarReserva, editarReserva, cambiarEstado, verificarPago,
     agregarMesa, editarMesa, cambiarEstadoMesa, eliminarMesa,
-    cambiarDisponibilidadPlato, agregarPlato, agregarPromocion,
-  }
+    cambiarDisponibilidadPlato, agregarPlato, editarPlato, eliminarPlato, agregarPromocion, editarPromocion, eliminarPromocion,
+  }), [
+    reservas, mesas, estado.platos, estado.promociones, estado.cargando, estado.actualizadoEn, estado.error, autenticado, estado.aviso,
+    recargar, notificar, cerrarAviso, iniciarSesion, cerrarSesion,
+    agregarReserva, editarReserva, cambiarEstado, verificarPago,
+    agregarMesa, editarMesa, cambiarEstadoMesa, eliminarMesa,
+    cambiarDisponibilidadPlato, agregarPlato, editarPlato, eliminarPlato, agregarPromocion, editarPromocion, eliminarPromocion,
+  ])
 
   return <ReservasContext.Provider value={valor}>{children}</ReservasContext.Provider>
 }
 
-// Hook para usar los datos desde cualquier componente
+// Acceso a los datos desde cualquier componente
 export function useReservas() {
   return useContext(ReservasContext)
 }

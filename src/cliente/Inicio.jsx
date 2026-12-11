@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 export default function Inicio() {
   return (
     <>
-      {/* Portada */}
       <header className="hero py-5">
         <div className="container py-5 text-center">
           <h1 className="display-4 fw-bolder">El Rincón del Gustito</h1>
@@ -15,7 +14,6 @@ export default function Inicio() {
         </div>
       </header>
 
-      {/* Características */}
       <section className="container py-5">
         <div className="row g-4 text-center">
           <div className="col-md-4">

@@ -1,29 +1,26 @@
-import { useState } from 'react'
+import { useState, memo } from 'react'
 import { estadosMesa } from '../data/datos.js'
 
-/*
-  Formulario para crear o editar una mesa.
-
-  Props:
-    onGuardar   -> recibe { nombre, capacidad, zona, estado } y devuelve { ok, mensaje }
-    mesaInicial -> (opcional) si se envía, se edita esa mesa
-*/
-export default function FormularioMesa({ onGuardar, mesaInicial = null }) {
+// Formulario para crear o editar una mesa
+function FormularioMesa({ onGuardar, mesaInicial = null }) {
   const [datos, setDatos] = useState(
     mesaInicial
       ? { nombre: mesaInicial.nombre, capacidad: mesaInicial.capacidad, zona: mesaInicial.zona, estado: mesaInicial.estado }
       : { nombre: '', capacidad: 4, zona: '', estado: 'Disponible' }
   )
   const [aviso, setAviso] = useState(null)
+  const [enviando, setEnviando] = useState(false)
 
   const cambiar = (e) => {
     setDatos({ ...datos, [e.target.name]: e.target.value })
     setAviso(null)
   }
 
-  const enviar = (e) => {
+  const enviar = async (e) => {
     e.preventDefault()
-    const resultado = onGuardar(datos)
+    setEnviando(true)
+    const resultado = await onGuardar(datos)
+    setEnviando(false)
     if (!resultado.ok) setAviso(resultado.mensaje)
   }
 
@@ -67,3 +64,5 @@ export default function FormularioMesa({ onGuardar, mesaInicial = null }) {
     </form>
   )
 }
+
+export default memo(FormularioMesa)

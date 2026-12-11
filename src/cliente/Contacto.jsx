@@ -1,12 +1,23 @@
 import { useState } from 'react'
+import { enviarMensaje } from '../api/api.js'
+import { useConfiguracion } from '../hooks/useConfiguracion.js'
 
 export default function Contacto() {
-  const [enviado, setEnviado] = useState(false)
+  const { contacto } = useConfiguracion()
+  const [datos, setDatos] = useState({ nombre: '', correo: '', mensaje: '' })
+  const [aviso, setAviso] = useState(null)
+  const [enviando, setEnviando] = useState(false)
 
-  const enviar = (e) => {
+  const cambiar = (e) => setDatos({ ...datos, [e.target.name]: e.target.value })
+
+  // Guarda el mensaje en la base de datos
+  const enviar = async (e) => {
     e.preventDefault()
-    setEnviado(true)
-    e.target.reset()
+    setEnviando(true)
+    const resultado = await enviarMensaje(datos)
+    setEnviando(false)
+    setAviso({ tipo: resultado.ok ? 'success' : 'danger', texto: resultado.mensaje })
+    if (resultado.ok) setDatos({ nombre: '', correo: '', mensaje: '' })
   }
 
   return (
@@ -22,29 +33,27 @@ export default function Contacto() {
           <form onSubmit={enviar}>
             <div className="mb-3">
               <label htmlFor="nombre" className="form-label fw-bold">Nombres y apellidos</label>
-              <input id="nombre" type="text" className="form-control" required />
+              <input id="nombre" name="nombre" type="text" className="form-control" required value={datos.nombre} onChange={cambiar} />
             </div>
             <div className="mb-3">
               <label htmlFor="correo" className="form-label fw-bold">Correo</label>
-              <input id="correo" type="email" className="form-control" required />
+              <input id="correo" name="correo" type="email" className="form-control" required value={datos.correo} onChange={cambiar} />
             </div>
             <div className="mb-3">
               <label htmlFor="mensaje" className="form-label fw-bold">Mensaje</label>
-              <textarea id="mensaje" rows="4" className="form-control" required></textarea>
+              <textarea id="mensaje" name="mensaje" rows="4" className="form-control" required value={datos.mensaje} onChange={cambiar}></textarea>
             </div>
-            {enviado && (
-              <div className="alert alert-success">¡Gracias! Recibimos tu mensaje.</div>
-            )}
-            <button type="submit" className="btn btn-primary">Enviar</button>
+            {aviso && <div className={`alert alert-${aviso.tipo}`} role="status">{aviso.texto}</div>}
+            <button type="submit" className="btn btn-primary" disabled={enviando}>{enviando ? 'Enviando...' : 'Enviar'}</button>
           </form>
         </div>
 
         <div className="col-md-6">
           <h4 className="mb-3">Datos de contacto</h4>
-          <p><i className="bi bi-geo-alt text-warning me-2"></i>Av. Principal 123, Lima</p>
-          <p><i className="bi bi-telephone text-warning me-2"></i>999 999 999</p>
-          <p><i className="bi bi-envelope text-warning me-2"></i>contacto@rincondelgustito.com</p>
-          <p><i className="bi bi-clock text-warning me-2"></i>Todos los días de 9:00 a 22:00</p>
+          <p><i className="bi bi-geo-alt text-warning me-2"></i>{contacto.direccion}</p>
+          <p><i className="bi bi-telephone text-warning me-2"></i>{contacto.telefono}</p>
+          <p><i className="bi bi-envelope text-warning me-2"></i>{contacto.correo}</p>
+          <p><i className="bi bi-clock text-warning me-2"></i>{contacto.horario}</p>
 
           <h4 className="mt-4 mb-3">Redes sociales</h4>
           <div className="fs-3 d-flex gap-3">

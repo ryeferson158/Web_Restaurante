@@ -1,107 +1,105 @@
 # El Rincón del Gustito – Sistema de reservas
 
-Aplicación web hecha con **React + Vite + Bootstrap** para gestionar las reservas de mesas de un restaurante.
+Aplicación web hecha con **React + Vite + Bootstrap** y un servidor sencillo en **PHP + MySQL (XAMPP)** para gestionar las reservas de mesas de un restaurante.
 Tiene dos zonas **separadas**:
 
 | Zona | Dirección | Quién la usa |
 |------|-----------|--------------|
-| Sitio del cliente | `/` , `/carta`, `/promociones`, `/nosotros`, `/contacto`, `/reservar` | Clientes |
+| Sitio del cliente | `/` , `/carta`, `/promociones`, `/nosotros`, `/contacto`, `/reservar`, `/opiniones` | Clientes |
 | Panel del administrador | `/login` y `/admin/...` | Personal del restaurante |
 
 ## 1. Requisitos
 
-- [Node.js](https://nodejs.org) versión 18 o superior (incluye `npm`). Revisa la tuya con `node -v`.
+- [Node.js](https://nodejs.org) 18 o superior (`node -v`).
+- [XAMPP](https://www.apachefriends.org) con **Apache** y **MySQL**.
 
-## 2. Instalar y ejecutar
+## 2. Poner en marcha el servidor (XAMPP)
+
+1. Abre el **Panel de control de XAMPP** y pulsa **Start** en *Apache* y en *MySQL*.
+2. Copia la carpeta `backend/rincon-api` dentro de `C:\xampp\htdocs\` (debe quedar `C:\xampp\htdocs\rincon-api`).
+3. Entra a http://localhost/phpmyadmin → pestaña **Importar** → elige `backend/database.sql` → **Importar**. Esto crea la base `rincon_gustito` con datos de ejemplo.
+4. Comprueba que funciona: abre http://localhost/rincon-api/mesas.php. Debe verse una lista de mesas en JSON.
+
+Si tu MySQL tiene clave para `root`, ponla en `backend/rincon-api/config.php`. Si Apache usa otro puerto (por ejemplo 8080), cambia la dirección en `src/api/config.js`.
+
+## 3. Ejecutar la aplicación React
 
 ```bash
-npm install      # solo la primera vez
-npm run dev      # inicia el proyecto (también sirve: npm start)
-```
-
-Abre en el navegador la dirección que muestra la terminal (normalmente http://localhost:5173).
-
-Otros comandos: `npm run build` (versión para producción) y `npm run preview` (probarla).
-
-Si `npm install` o `npm run dev` fallan, prueba esto (en la carpeta del proyecto):
-
-```bash
-# Windows (PowerShell)
-Remove-Item -Recurse -Force node_modules, package-lock.json
 npm install
-npm run dev
+npm start
 ```
 
-En Mac/Linux: `rm -rf node_modules package-lock.json`. Además, abre la terminal **dentro** de la carpeta que tiene el archivo `package.json`.
-Si el puerto 5173 está ocupado, Vite usa otro (mira la dirección que muestra la terminal).
+Abre la dirección que muestra la terminal (normalmente http://localhost:5173). Otros comandos:
 
-## 3. Acceso al panel de administración
+| Comando | Para qué sirve |
+|---------|----------------|
+| `npm test` | Corre las pruebas con Jest y Testing Library |
+| `npm run build` | Genera la versión para producción en `dist/` |
 
-- Dirección: http://localhost:5173/login (se escribe a mano: el sitio del cliente no tiene ningún enlace al panel)
+Si `npm install` falla, borra `node_modules` y `package-lock.json` y vuelve a instalar. Abre la terminal **dentro** de la carpeta que tiene el archivo `package.json`.
+
+## 4. Acceso al panel de administración
+
+- Dirección: http://localhost:5173/login (se escribe a mano: el sitio del cliente no tiene enlace al panel)
 - Usuario: `admin`
 - Clave: `1234`
 
-## 4. Cómo se conectan el cliente y el administrador
+La clave se guarda con hash en MySQL y el servidor entrega un token al iniciar sesión. Las acciones del administrador (aprobar, editar mesas, ver datos personales de los clientes) piden ese token.
 
-Las dos zonas **no se mezclan**: cada una tiene su carpeta, su menú y sus páginas.
-Lo único que comparten es `src/context/ReservasContext.jsx`:
+## 5. Cómo se conectan las partes
 
 ```
-Cliente (/reservar)  ──►  ReservasContext  ──►  Administrador (/admin)
-   crea solicitud         (useState +            aprueba / cancela
-   "Pendiente"            useEffect +            y ve el calendario
-                          localStorage)
+Cliente (/reservar) ──► React ──fetch──► API en PHP ──► MySQL (XAMPP)
+                          ▲                                │
+Administrador (/admin) ───┘◄──────── se vuelve a pedir cada 10 s
 ```
 
 - El cliente envía una reserva → queda **Pendiente**.
-- El administrador la ve en su panel y la **aprueba o cancela**.
-- Si el admin marca un plato como **agotado**, el cliente lo ve así en la carta.
-- Si el admin **agrega un plato o una promoción** (con foto opcional), aparece al instante en `/carta` o `/promociones`.
-- Los datos se guardan en `localStorage`, por lo que no se pierden al recargar.
-  Si abres el sitio en una pestaña y el panel en otra, los cambios se actualizan solos.
+- El administrador la ve en su panel y la **aprueba o anula**. Como React consulta la API cada 10 segundos, los cambios aparecen sin recargar.
+- Si el administrador marca un plato como **agotado**, o añade o elimina un plato o promoción, el cliente lo ve en `/carta` o `/promociones`.
+- La API pública de reservas solo devuelve fecha, hora y mesa (para mostrar disponibilidad). Los nombres, teléfonos y pagos solo los recibe el administrador.
+- **Sin datos externos:** todo (reservas, mesas, platos, promociones, opiniones, mensajes de contacto y datos del restaurante) vive en MySQL de XAMPP y se pide a la API propia en PHP. La app no consulta ningún servicio de internet.
 
-## 5. Estructura del proyecto
+Archivos de la API (`backend/rincon-api/`): `reservas.php`, `mesas.php`, `platos.php`, `promociones.php`, `opiniones.php`, `mensajes.php`, `configuracion.php`, `login.php`, `salud.php` (¿responde el servidor?), `errores.php` (registro de errores), más `lib.php` (funciones comunes) y `config.php`.
+
+## 6. Estructura del proyecto
 
 ```
+backend/
+├── database.sql              Tablas y datos de ejemplo (importar en phpMyAdmin)
+└── rincon-api/               API en PHP (copiar a htdocs)
 src/
-├── main.jsx                  Punto de entrada
-├── App.jsx                   Rutas (cliente y admin)
-├── estilos.css               Estilos propios (poquitos)
-├── context/
-│   └── ReservasContext.jsx   Estado compartido (reservas y platos)
-├── data/
-│   └── datos.js              Mesas, horarios, platos, promociones y reservas de ejemplo
-├── utils/
-│   └── reservas.js           Funciones: detectar conflictos, fechas, ordenar
-├── components/               Componentes REUTILIZABLES (cliente y admin)
-│   ├── FormularioReserva.jsx
-│   ├── CalendarioMensual.jsx
-│   ├── TablaOcupacion.jsx
-│   ├── ListaReservas.jsx
-│   ├── FormularioItem.jsx    Formulario para agregar plato o promoción
-│   └── BadgeEstado.jsx
-├── cliente/                  Todo lo que ve el cliente
-│   ├── LayoutCliente.jsx     Menú + pie de página
-│   └── Inicio, Carta, Promociones, Nosotros, Contacto, Reservar
-└── admin/                    Todo lo que ve el administrador
-    ├── Login.jsx, RutaPrivada.jsx, LayoutAdmin.jsx
-    └── Dashboard, Reservas, Calendario, Mesas, Platos, PromocionesAdmin
+├── main.jsx, App.jsx         Entrada y rutas (el panel admin carga con React.lazy)
+├── api/                      fetch() centralizado (api.js) y dirección del servidor
+├── context/                  ReservasContext.jsx (useContext) + reservasReducer.js (useReducer)
+├── hooks/                    Hooks propios: useOpiniones, useSalud
+├── utils/                    reservas.js (conflictos, fechas), monitoreo.js
+├── data/datos.js             Horarios, estados, métodos de pago
+├── components/               Componentes reutilizables (formularios, calendario, listas, gráficos, avisos)
+├── cliente/                  Páginas del cliente
+└── admin/                    Páginas del administrador (incluye Reportes y Opiniones)
+.github/workflows/ci.yml      Integración continua (pruebas + build)
 ```
 
-## 6. Dónde se cumple cada punto de la rúbrica (parte React)
+## 7. Dónde se cumple cada criterio de la rúbrica (parte React)
 
-| Pedido | Dónde está |
-|--------|-----------|
-| Componentes reutilizables en JSX (formulario, calendario, lista) | `src/components/` |
-| `useState` para manejar las reservas | `ReservasContext.jsx`, `FormularioReserva.jsx`, páginas del admin |
-| `useEffect` para actualizar y evitar conflictos en tiempo real | `FormularioReserva.jsx` (recalcula mesas ocupadas al cambiar fecha u hora) y `ReservasContext.jsx` (guarda y sincroniza) |
-| Registrar reservas sin duplicados | `agregarReserva()` en `ReservasContext.jsx` + `hayConflicto()` en `utils/reservas.js` |
-| Gestionar horarios de ocupación | Admin → *Calendario y horarios* (`TablaOcupacion.jsx`) y *Mesas* |
-| Calendario interactivo con las reservas | Admin → *Calendario y horarios* (`CalendarioMensual.jsx`) |
-| Vista para administradores y clientes | Carpetas `admin/` y `cliente/` |
-| Interfaz móvil y de escritorio | Bootstrap (grilla responsiva y menús que se pliegan) |
+| Criterio | Dónde está |
+|----------|-----------|
+| Componentes reutilizables con JSX | `src/components/` |
+| `useState` y `useEffect` | Formularios, `ReservasContext.jsx` (carga y actualización cada 10 s) |
+| `useReducer` + `useContext` | `reservasReducer.js` y `ReservasContext.jsx` |
+| Integración de API y actualización de datos | API propia en PHP/MySQL (`src/api/api.js`), consultada cada 10 s |
+| `React.memo` | `BadgeEstado`, `CalendarioMensual`, `ListaReservas`, gráficos, `TablaOcupacion`, `EstadoServidor`, `FormularioOpinion` |
+| `useCallback` y `useMemo` | `ReservasContext.jsx`, `Dashboard.jsx`, `Reservas.jsx`, `FormularioReserva.jsx` |
+| Carga perezosa | `React.lazy` y `Suspense` en `App.jsx` |
+| Pruebas con Jest y Testing Library | `npm test` (archivos `*.test.js` y `*.test.jsx`) |
+| Monitoreo continuo | Dashboard → *Estado del servidor*: `salud.php` se consulta cada 15 s (`useSalud.js`) y los errores del navegador se guardan en MySQL (`utils/monitoreo.js`, `errores.php`) |
+| CI/CD y mantenimiento | `.github/workflows/ci.yml` (revisa PHP, corre Jest, compila y guarda el build), `.github/dependabot.yml` (actualizaciones), `ErrorBoundary.jsx` |
+| Actualización en tiempo real | Los datos se piden al servidor cada 10 s; el panel muestra la hora de la última actualización |
+| Reportes y PDF | Admin → *Reportes* (`Reportes.jsx`, `utils/reportes.js`; el PDF sale del botón Imprimir del navegador) |
+| Pruebas de usabilidad | Página pública `/opiniones` (y encuesta al final de `/reservar`); resultados en Admin → *Opiniones* |
 
-> Falta aparte (no es código): el diseño en **Figma**, el **informe de pruebas de usabilidad** y el **PDF** de la sustentación.
+> Falta aparte (no es código): el diseño en **Figma**, aplicar las pruebas de usabilidad con personas reales y el **PDF** de la sustentación.
 
 ## 7. Reglas de las reservas
 
@@ -115,6 +113,7 @@ src/
   Ninguna de las dos tiene botones de acción (se muestra "Sin acciones"). Se calcula con la hora actual
   (`estadoActual()` en `utils/reservas.js`), se actualiza cada minuto y no hace falta recargar la página.
 - El cliente debe dejar nombre, teléfono y **correo**.
+- Las reglas se comprueban dos veces: en React (respuesta rápida) y en PHP (la validación que cuenta).
 
 - **Adelanto:** toda reserva lleva un pago por adelanto de **S/ 10 por persona** (se cambia en `ADELANTO_POR_PERSONA`, archivo `src/data/datos.js`). El cliente paga por Yape, Plin o transferencia y escribe el código de operación. El administrador **verifica el pago** y recién entonces puede **aprobar** la reserva. Es una simulación: la página no cobra de verdad.
 - **Mesas:** el administrador puede crear, editar y eliminar mesas, y cambiar su estado (*Disponible, Mantenimiento, Dañada, Fuera de servicio*). Solo las mesas *Disponibles* se pueden reservar. No se puede eliminar una mesa con reservas pendientes o confirmadas.
@@ -130,11 +129,14 @@ src/
 6. **Editar y anular:** en el Dashboard, en *Reservas confirmadas*, pulsa **Editar** para cambiar la mesa, la hora o las personas, o **Anular** para liberar la mesa.
 7. **Calendario:** en *Calendario y horarios* haz clic en distintos días y revisa la tabla de ocupación.
 8. **Platos:** en *Platos* marca uno como agotado y revisa `/carta`.
-7b. **Completada:** las reservas de ejemplo de hoy (13:00 y 14:00) pasan a **Completada** cuando termina su tiempo (14:30 y 15:30), sin botones de acción. Para verlo de inmediato, en `localStorage` (`rincon_reservas_v2`) cambia la `fecha` de una reserva Confirmada a un día anterior y recarga: el Dashboard cuenta una más en *Completadas*.
-8b. **Agregar plato/promoción:** en *Platos* o *Promociones* llena el formulario (la foto debe pesar menos de 500 KB), pulsa **Agregar** y revisa `/carta` o `/promociones`.
+7b. **Completada:** las reservas de ejemplo de hoy (13:00 y 14:00) pasan a **Completada** cuando termina su tiempo (14:30 y 15:30), sin botones de acción. Para verlo de inmediato, en phpMyAdmin cambia la `fecha` de una reserva Confirmada a un día anterior: el Dashboard cuenta una más en *Completadas*.
+8b. **Añadir, editar y eliminar plato/promoción:** en *Platos* o *Promociones* pulsa **Añadir plato** / **Añadir promoción**, llena el formulario de la ventana (la foto debe pesar menos de 500 KB) y pulsa **Agregar**: se guarda en MySQL y aparece en `/carta` o `/promociones`. El botón **Editar** de cada fila abre la misma ventana con los datos cargados (si no cambias la foto, se conserva la actual). El botón **Eliminar** pide confirmación y lo borra de la base de datos (también desaparece del sitio del cliente).
 9. **Responsive:** reduce el ancho del navegador (o usa el modo móvil) y comprueba que los menús se adaptan.
 10. **Mesas:** en *Mesas* crea una mesa nueva, cámbiale el estado a *Dañada* y comprueba que en `/reservar` aparece bloqueada. Prueba eliminar una mesa con reservas (no debe dejar).
-11. **Restablecer datos de ejemplo:** en las herramientas del navegador borra `localStorage` y recarga.
+11. **Restablecer datos de ejemplo:** en phpMyAdmin vuelve a importar `backend/database.sql`.
+12. **Monitoreo:** en el Dashboard, la tarjeta *Estado del servidor* debe decir *En línea*. Apaga MySQL en XAMPP y espera 15 s (o pulsa *Comprobar*): pasa a *Sin respuesta*.
+13. **Opiniones:** envía tu opinión desde la página **Tu opinión** (`/opiniones`, también está en el menú y en el pie de página) o desde la encuesta al final de `/reservar`, y revísala en Admin → *Opiniones*.
+14. **Servidor apagado:** apaga Apache en XAMPP y recarga: debe salir el aviso con el botón *Reintentar*.
 
 ## 9. Paleta de colores
 
@@ -154,7 +156,3 @@ por eso las páginas siguen usando las clases normales (`bg-dark`, `btn-warning`
 Para cambiar un color basta con editar su variable al inicio de `estilos.css`.
 
 ## 10. Integrantes
-
-- (escribir los nombres del grupo)
-
-**Enlace del prototipo en Figma:** (pegar aquí)

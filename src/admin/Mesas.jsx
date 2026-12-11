@@ -8,20 +8,19 @@ export default function Mesas() {
   const { reservas, mesas, agregarMesa, editarMesa, cambiarEstadoMesa, eliminarMesa } = useReservas()
 
   const [fecha, setFecha] = useState(fechaISO(0))
-  const [modal, setModal] = useState(null) // null = cerrado, { mesa: null } = nueva, { mesa } = editar
+  const [modal, setModal] = useState(null)
   const [aviso, setAviso] = useState(null)
 
   const hoy = fechaISO(0)
   const delDia = ordenarPorFecha(reservasDelDia(reservas, fecha))
 
-  // Reservas de hoy en adelante que siguen vigentes (sirve para avisar si la mesa no está disponible)
   const proximas = (id) =>
     reservas.filter(
       (r) => Number(r.mesa) === id && r.fecha >= hoy && (r.estado === 'Pendiente' || r.estado === 'Confirmada')
     ).length
 
-  const guardar = (datos) => {
-    const resultado = modal.mesa ? editarMesa(modal.mesa.id, datos) : agregarMesa(datos)
+  const guardar = async (datos) => {
+    const resultado = await (modal.mesa ? editarMesa(modal.mesa.id, datos) : agregarMesa(datos))
     if (resultado.ok) {
       setModal(null)
       setAviso({ tipo: 'success', texto: resultado.mensaje })
@@ -29,9 +28,9 @@ export default function Mesas() {
     return resultado
   }
 
-  const borrar = (mesa) => {
+  const borrar = async (mesa) => {
     if (!window.confirm(`¿Eliminar ${mesa.nombre}?`)) return
-    const resultado = eliminarMesa(mesa.id)
+    const resultado = await eliminarMesa(mesa.id)
     setAviso({ tipo: resultado.ok ? 'success' : 'danger', texto: resultado.mensaje })
   }
 

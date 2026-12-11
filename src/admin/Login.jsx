@@ -1,24 +1,22 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-
-// Datos de acceso de prueba (en un proyecto real esto iría en un servidor)
-const USUARIO = 'admin'
-const CLAVE = '1234'
+import { useReservas } from '../context/ReservasContext.jsx'
 
 export default function Login() {
   const navigate = useNavigate()
+  const { iniciarSesion } = useReservas()
   const [usuario, setUsuario] = useState('')
   const [clave, setClave] = useState('')
   const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
-  const ingresar = (e) => {
+  const ingresar = async (e) => {
     e.preventDefault()
-    if (usuario === USUARIO && clave === CLAVE) {
-      sessionStorage.setItem('rincon_admin', 'si')
-      navigate('/admin')
-    } else {
-      setError('Usuario o clave incorrectos.')
-    }
+    setEnviando(true)
+    const resultado = await iniciarSesion(usuario, clave)
+    setEnviando(false)
+    if (resultado.ok) navigate('/admin')
+    else setError(resultado.mensaje)
   }
 
   return (
@@ -47,7 +45,9 @@ export default function Login() {
 
                   {error && <div className="alert alert-danger py-2">{error}</div>}
 
-                  <button type="submit" className="btn btn-primary w-100">Ingresar</button>
+                  <button type="submit" className="btn btn-primary w-100" disabled={enviando}>
+                    {enviando ? 'Ingresando...' : 'Ingresar'}
+                  </button>
                 </form>
 
                 <div className="alert alert-info small mt-3 mb-2">

@@ -1,12 +1,11 @@
 import FormularioReserva from './FormularioReserva.jsx'
 import { useReservas } from '../context/ReservasContext.jsx'
 
-// Ventana para corregir una reserva (se usa en el Dashboard y en Reservas)
 export default function ModalEditarReserva({ reserva, onCerrar }) {
   const { editarReserva } = useReservas()
 
-  const guardar = (datos) => {
-    const resultado = editarReserva(reserva.id, datos)
+  const guardar = async (datos) => {
+    const resultado = await editarReserva(reserva.id, datos)
     if (resultado.ok) onCerrar()
     return resultado
   }

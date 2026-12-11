@@ -1,23 +1,15 @@
+import { memo } from 'react'
 import BadgeEstado from './BadgeEstado.jsx'
 import { useReservas } from '../context/ReservasContext.jsx'
 import { formatearFecha, horaFin, pagoVerificado } from '../utils/reservas.js'
 
-/*
-  Tabla de reservas.
-
-  Props:
-    reservas        -> lista a mostrar
-    onCambiarEstado -> (opcional) activa los botones Aprobar y Anular
-    onEditar        -> (opcional) activa el botón Editar
-    onVerificarPago -> (opcional) activa el botón Verificar pago
-*/
-export default function ListaReservas({ reservas, onCambiarEstado, onEditar, onVerificarPago }) {
+// Lista de reservas con acciones de estado
+function ListaReservas({ reservas, onCambiarEstado, onEditar, onVerificarPago }) {
   const { mesas } = useReservas()
   const conAcciones = Boolean(onCambiarEstado)
 
   const nombreMesa = (id) => mesas.find((m) => m.id === Number(id))?.nombre ?? `Mesa ${id}`
 
-  // Pide confirmación antes de anular, para no hacerlo por error
   const anular = (r) => {
     if (window.confirm(`¿Anular la reserva de ${r.cliente}? La mesa quedará libre.`)) {
       onCambiarEstado(r.id, 'Cancelada')
@@ -112,3 +104,5 @@ export default function ListaReservas({ reservas, onCambiarEstado, onEditar, onV
     </div>
   )
 }
+
+export default memo(ListaReservas)

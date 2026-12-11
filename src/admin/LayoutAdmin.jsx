@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useReservas } from '../context/ReservasContext.jsx'
 
 const opciones = [
   { ruta: '/admin', texto: 'Dashboard', icono: 'bi-speedometer2', exacta: true },
@@ -8,15 +9,19 @@ const opciones = [
   { ruta: '/admin/mesas', texto: 'Mesas', icono: 'bi-grid-3x3-gap' },
   { ruta: '/admin/platos', texto: 'Platos', icono: 'bi-cup-straw' },
   { ruta: '/admin/promociones', texto: 'Promociones', icono: 'bi-megaphone' },
+  { ruta: '/admin/reportes', texto: 'Reportes', icono: 'bi-bar-chart-line' },
+  { ruta: '/admin/opiniones', texto: 'Opiniones', icono: 'bi-chat-heart' },
+  { ruta: '/admin/mensajes', texto: 'Mensajes', icono: 'bi-envelope' },
 ]
 
-// Menú lateral, barra superior y contenido de todas las páginas del administrador
+// Menú lateral y barra superior del administrador
 export default function LayoutAdmin() {
   const navigate = useNavigate()
+  const { cerrarSesion: salir, actualizadoEn } = useReservas()
   const [menuAbierto, setMenuAbierto] = useState(false)
 
-  const cerrarSesion = () => {
-    sessionStorage.removeItem('rincon_admin')
+  const cerrarSesion = async () => {
+    await salir()
     navigate('/login')
   }
 
@@ -24,7 +29,7 @@ export default function LayoutAdmin() {
 
   return (
     <div className="d-flex flex-column flex-lg-row bg-light">
-      <aside className="sidebar-admin bg-dark text-white p-3">
+      <aside className="sidebar-admin no-imprimir bg-dark text-white p-3">
         <div className="d-flex justify-content-between align-items-center">
           <h5 className="text-warning mb-0">
             <i className="bi bi-egg-fried me-2"></i>El Rincón del Gustito
@@ -48,9 +53,14 @@ export default function LayoutAdmin() {
       </aside>
 
       <div className="flex-grow-1 min-vh-100">
-        <nav className="navbar bg-white border-bottom shadow-sm px-3 px-md-4">
+        <nav className="navbar no-imprimir bg-white border-bottom shadow-sm px-3 px-md-4">
           <span className="navbar-brand mb-0 h6 fw-bold text-secondary">Panel de gestión de reservas</span>
-          <div className="d-flex gap-2">
+          <div className="d-flex gap-2 align-items-center">
+            {actualizadoEn && (
+              <span className="small text-muted d-none d-md-inline" title="Los datos se actualizan solos cada 10 segundos">
+                <i className="bi bi-arrow-repeat me-1"></i>Actualizado {actualizadoEn.toLocaleTimeString('es-PE')}
+              </span>
+            )}
             <a href="/" target="_blank" rel="noreferrer" className="btn btn-outline-secondary btn-sm">
               <i className="bi bi-box-arrow-up-right me-1"></i>Ver sitio
             </a>

@@ -1,14 +1,14 @@
-import { useMemo } from 'react'
+import { useMemo, memo } from 'react'
 
 const COLORES = [
-  '#2E7D5B', // Verde menta suave
-  '#C99A45', // Dorado cálido
-  '#4A5568', // Gris pizarra elegante
-  '#E07A5F', // Terracota cálido
-  '#8E9AAF', // Azul grisáceo
+  '#2E7D5B',
+  '#C99A45',
+  '#4A5568',
+  '#E07A5F',
+  '#8E9AAF',
 ]
 
-export default function GraficoZonas({ reservas, mesas }) {
+function GraficoZonas({ reservas, mesas }) {
   const datosZonas = useMemo(() => {
     const aprobadas = reservas.filter(
       (r) => r.estado === 'Confirmada' || r.estado === 'Completada'
@@ -64,7 +64,6 @@ export default function GraficoZonas({ reservas, mesas }) {
 
   return (
     <div className="card shadow-sm border-0 p-3 h-100 d-flex flex-column">
-      {/* Cabecera */}
       <div className="mb-2">
         <h5 className="fw-bold mb-1">
           <i className="bi bi-pie-chart-fill text-warning me-2"></i>
@@ -75,14 +74,12 @@ export default function GraficoZonas({ reservas, mesas }) {
         </p>
       </div>
 
-      {/* Gráfico y Leyenda centrados verticalmente */}
       {datosZonas.total === 0 ? (
         <div className="my-auto text-center text-muted py-4 small">
           No hay reservas confirmadas para calcular las zonas.
         </div>
       ) : (
         <div className="row align-items-center g-3 my-auto py-2">
-          {/* Dona */}
           <div className="col-5 d-flex justify-content-center">
             <div
               style={{
@@ -117,7 +114,6 @@ export default function GraficoZonas({ reservas, mesas }) {
             </div>
           </div>
 
-          {/* Leyenda */}
           <div className="col-7">
             <ul className="list-unstyled mb-0 d-flex flex-column gap-2 pe-1">
               {leyenda.map((item) => (
@@ -150,7 +146,6 @@ export default function GraficoZonas({ reservas, mesas }) {
         </div>
       )}
 
-      {/* Pie de la tarjeta fijado abajo con mt-auto */}
       <div className="small text-muted mt-auto pt-2 border-top d-flex align-items-center" style={{ minHeight: '31px' }}>
         <span>
           <i className="bi bi-arrow-repeat me-1"></i>Actualizado en tiempo real con las reservas.
@@ -159,3 +154,5 @@ export default function GraficoZonas({ reservas, mesas }) {
     </div>
   )
 }
+
+export default memo(GraficoZonas)

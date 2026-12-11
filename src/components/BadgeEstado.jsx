@@ -1,4 +1,5 @@
-// Etiqueta de color según el estado de la reserva
+import { memo } from 'react'
+
 const colores = {
   Confirmada: 'bg-success',
   Pendiente: 'bg-warning text-dark',
@@ -7,7 +8,7 @@ const colores = {
   Vencida: 'bg-secondary',
 }
 
-export default function BadgeEstado({ estado }) {
+function BadgeEstado({ estado }) {
   return (
     <span className={`badge ${colores[estado]}`}>
       {estado === 'Completada' && <i className="bi bi-check2-all me-1"></i>}
@@ -15,3 +16,5 @@ export default function BadgeEstado({ estado }) {
     </span>
   )
 }
+
+export default memo(BadgeEstado)

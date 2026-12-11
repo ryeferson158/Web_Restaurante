@@ -1,13 +1,13 @@
+import { memo } from 'react'
 import { useReservas } from '../context/ReservasContext.jsx'
 import { horarios } from '../data/datos.js'
 import { aMinutos, DURACION_MIN, reservasDelDia } from '../utils/reservas.js'
 
-// Tabla de horas x mesas de un día (rojo = ocupada, verde = libre)
-export default function TablaOcupacion({ reservas, fecha }) {
+// Ocupación de mesas por hora en un día
+function TablaOcupacion({ reservas, fecha }) {
   const { mesas } = useReservas()
   const delDia = reservasDelDia(reservas, fecha)
 
-  // Reserva que tiene la mesa ocupada en ese tramo (si hay una)
   const buscar = (mesa, hora) => {
     const tramo = aMinutos(hora)
     return delDia.find(
@@ -63,3 +63,5 @@ export default function TablaOcupacion({ reservas, fecha }) {
     </div>
   )
 }
+
+export default memo(TablaOcupacion)

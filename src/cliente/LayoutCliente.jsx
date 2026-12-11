@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 
-// Menú, contenido y pie de página de todas las páginas del cliente
+// Menú y pie de página del cliente
 export default function LayoutCliente() {
   const [menuAbierto, setMenuAbierto] = useState(false)
   const cerrarMenu = () => setMenuAbierto(false)
 
-  // NavLink agrega la clase "active" al enlace de la página actual
   const claseEnlace = ({ isActive }) => 'nav-link' + (isActive ? ' active fw-bold' : '')
 
   return (
@@ -39,6 +38,9 @@ export default function LayoutCliente() {
               <li className="nav-item">
                 <NavLink to="/contacto" className={claseEnlace} onClick={cerrarMenu}>Contacto</NavLink>
               </li>
+              <li className="nav-item">
+                <NavLink to="/opiniones" className={claseEnlace} onClick={cerrarMenu}>Tu opinión</NavLink>
+              </li>
               <li className="nav-item ms-lg-2 mt-2 mt-lg-0">
                 <Link to="/reservar" className="btn btn-warning fw-bold" onClick={cerrarMenu}>
                   <i className="bi bi-calendar-check me-1"></i>Reservar
@@ -55,7 +57,8 @@ export default function LayoutCliente() {
 
       <footer className="bg-dark text-white-50 py-4">
         <div className="container text-center small">
-          &copy; 2026 El Rincón del Gustito &middot; Todos los días de 9:00 a 22:00
+          &copy; 2026 El Rincón del Gustito &middot; Todos los días de 9:00 a 22:00 &middot;{' '}
+          <Link to="/opiniones" className="text-white-50">Déjanos tu opinión</Link>
         </div>
       </footer>
     </div>

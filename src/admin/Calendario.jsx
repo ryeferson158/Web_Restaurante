@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useReservas } from '../context/ReservasContext.jsx'
 import CalendarioMensual from '../components/CalendarioMensual.jsx'
 import TablaOcupacion from '../components/TablaOcupacion.jsx'
@@ -8,6 +8,7 @@ import { fechaISO, formatearFecha, ordenarPorFecha, reservasDelDia } from '../ut
 export default function Calendario() {
   const { reservas } = useReservas()
   const [fecha, setFecha] = useState(fechaISO(0))
+  const delDia = useMemo(() => ordenarPorFecha(reservasDelDia(reservas, fecha)), [reservas, fecha])
 
   return (
     <div>
@@ -27,7 +28,7 @@ export default function Calendario() {
 
           <div className="card shadow-sm border-0 p-3">
             <h5 className="fw-bold mb-3">Reservas de ese día</h5>
-            <ListaReservas reservas={ordenarPorFecha(reservasDelDia(reservas, fecha))} />
+            <ListaReservas reservas={delDia} />
           </div>
         </div>
       </div>

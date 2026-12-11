@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom'
 import { useReservas } from '../context/ReservasContext.jsx'
 import { categoriasMenu } from '../data/datos.js'
 
+// Carta de platos filtrada por categoría
 export default function Carta() {
   const { platos } = useReservas()
   const [categoriaActiva, setCategoriaActiva] = useState('Todos')
 
-  // Filtra los platos según el botón seleccionado
   const platosFiltrados = useMemo(() => {
     if (categoriaActiva === 'Todos') return platos
     return platos.filter((p) => (p.categoria || 'Platos de Fondo') === categoriaActiva)
@@ -20,7 +20,6 @@ export default function Carta() {
         <p className="lead text-muted">Elige tu platillo favorito, postre o bebida y reserva tu mesa.</p>
       </div>
 
-      {/* Botones de Categorías */}
       <div className="d-flex flex-wrap justify-content-center gap-2 mb-5">
         <button
           type="button"
@@ -45,7 +44,6 @@ export default function Carta() {
         })}
       </div>
 
-      {/* Cuadrícula de Platos */}
       <div className="row g-4">
         {platosFiltrados.map((plato) => (
           <div className="col-md-6 col-lg-4" key={plato.id}>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useReservas } from '../context/ReservasContext.jsx'
 import ListaReservas from '../components/ListaReservas.jsx'
 import FormularioReserva from '../components/FormularioReserva.jsx'
@@ -13,18 +13,21 @@ export default function Reservas() {
   const [mostrarModal, setMostrarModal] = useState(false)
   const [reservaEditando, setReservaEditando] = useState(null)
 
-  const filtradas = ordenarPorFecha(reservas).filter(
-    (r) =>
-      r.cliente.toLowerCase().includes(busqueda.toLowerCase()) &&
-      (filtroEstado === 'Todos' || r.estado === filtroEstado)
+  const filtradas = useMemo(
+    () =>
+      ordenarPorFecha(reservas).filter(
+        (r) =>
+          (r.cliente || '').toLowerCase().includes(busqueda.toLowerCase()) &&
+          (filtroEstado === 'Todos' || r.estado === filtroEstado)
+      ),
+    [reservas, busqueda, filtroEstado]
   )
 
-  // El admin registra la reserva ya como "Confirmada" (por ejemplo, una llamada telefónica)
-  const guardar = (datos) => {
-    const resultado = agregarReserva(datos, 'Confirmada')
+  const guardar = useCallback(async (datos) => {
+    const resultado = await agregarReserva(datos, 'Confirmada')
     if (resultado.ok) setMostrarModal(false)
     return resultado
-  }
+  }, [agregarReserva])
 
   return (
     <div>

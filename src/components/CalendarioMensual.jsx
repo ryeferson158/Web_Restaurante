@@ -1,20 +1,19 @@
-import { useState } from 'react'
+import { useState, memo } from 'react'
 import { fechaISO } from '../utils/reservas.js'
-
-// Calendario del mes: cada día muestra cuántas reservas tiene y se puede seleccionar
 
 const nombresMes = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
   'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const diasSemana = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
 
-export default function CalendarioMensual({ reservas, fechaSeleccionada, onSeleccionar, fechaMinima, mostrarConteo = true }) {
-  // Mes que se está viendo (empieza en el mes del día seleccionado)
+// Calendario mensual con reservas por día
+function CalendarioMensual({ reservas, fechaSeleccionada, onSeleccionar, fechaMinima, mostrarConteo = true }) {
+
   const [anio, setAnio] = useState(Number(fechaSeleccionada.slice(0, 4)))
   const [mes, setMes] = useState(Number(fechaSeleccionada.slice(5, 7)) - 1)
 
   const hoy = fechaISO(0)
   const diasDelMes = new Date(anio, mes + 1, 0).getDate()
-  // Cuántos espacios vacíos hay antes del día 1 (la semana empieza en lunes)
+
   const espaciosVacios = (new Date(anio, mes, 1).getDay() + 6) % 7
 
   const mesAnterior = () => {
@@ -79,3 +78,5 @@ export default function CalendarioMensual({ reservas, fechaSeleccionada, onSelec
     </div>
   )
 }
+
+export default memo(CalendarioMensual)

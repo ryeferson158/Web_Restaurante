@@ -1,18 +1,16 @@
-/* Paleta Gourmet / Bistro Moderno */
 :root {
-  /* Tonos Principales */
-  --carbon: #1E2229;          /* Grafito profundo elegante */
-  --dorado: #C99A45;          /* Dorado cálido gastronómico */
-  --dorado-suave: #FBF4E8;    /* Fondo dorado muy tenue */
-  --verde-menta: #2E7D5B;     /* Verde fresco equilibrado */
-  --verde-suave: #EAF5F0;     /* Fondo verde sutil */
-  --coral-suave: #FDEEEB;     /* Fondo alerta suave */
-  --coral: #D9534F;           /* Rojo terracota suave */
-  --fondo-app: #F7F6F3;       /* Crema neutro ultra suave y limpio */
+
+  --carbon: #1E2229;
+  --dorado: #C99A45;
+  --dorado-suave: #FBF4E8;
+  --verde-menta: #2E7D5B;
+  --verde-suave: #EAF5F0;
+  --coral-suave: #FDEEEB;
+  --coral: #D9534F;
+  --fondo-app: #F7F6F3;
   --blanco: #FFFFFF;
   --borde-suave: #EAE6DF;
 
-  /* Sobrescritura de Bootstrap */
   --bs-body-bg: var(--fondo-app);
   --bs-body-color: var(--carbon);
   --bs-border-color: var(--borde-suave);
@@ -32,7 +30,6 @@ body {
   letter-spacing: -0.01em;
 }
 
-/* Tarjetas y Contenedores: acabado pulido y ligero */
 .card {
   --bs-card-bg: var(--blanco);
   border-radius: 14px !important;
@@ -41,7 +38,6 @@ body {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-/* Tablas estilizadas */
 .table {
   --bs-table-bg: var(--blanco);
   font-size: 0.92rem;
@@ -56,7 +52,6 @@ body {
   border-bottom: 1px solid var(--borde-suave) !important;
 }
 
-/* Botones: redondeados y sutiles */
 .btn {
   border-radius: 9px;
   font-weight: 600;
@@ -90,14 +85,12 @@ body {
   border-color: #313742 !important;
 }
 
-/* Badges redondeados tipo cápsula (Pill) */
 .badge {
   font-weight: 600;
   border-radius: 20px;
   padding: 0.4em 0.75em;
 }
 
-/* Menú lateral moderno */
 .sidebar-admin {
   background-color: #1A1D23 !important;
 }
@@ -125,14 +118,12 @@ body {
   box-shadow: 0 4px 12px rgba(201, 154, 69, 0.35);
 }
 
-/* Estilos de la Portada Cliente */
 .hero {
   background: linear-gradient(rgba(26, 29, 35, 0.65), rgba(26, 29, 35, 0.65)),
     url('/imagen/portada1.jpg') center / cover no-repeat;
   color: #fff;
 }
 
-/* Calendario */
 .calendario {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -142,4 +133,17 @@ body {
   min-height: 54px;
   border-radius: 9px;
   font-size: 0.9rem;
+}
+
+.solo-imprimir {
+  display: none;
+}
+
+@media print {
+  .no-imprimir {
+    display: none !important;
+  }
+  .solo-imprimir {
+    display: block;
+  }
 }

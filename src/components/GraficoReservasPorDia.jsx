@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, memo } from 'react'
 import { fechaISO } from '../utils/reservas.js'
 
-// Formato compacto para que las fechas nunca choquen: "Sáb 7", "Dom 8", etc.
 function etiquetaCorta(fecha, index) {
   if (index === 0) return 'Hoy'
   if (index === 1) return 'Mañana'
@@ -11,7 +10,7 @@ function etiquetaCorta(fecha, index) {
   return `${diaSemana} ${diaMes}`
 }
 
-export default function GraficoReservasPorDia({ reservas }) {
+function GraficoReservasPorDia({ reservas }) {
   const [diasMostrar, setDiasMostrar] = useState(7)
   const [diaHover, setDiaHover] = useState(null)
 
@@ -39,7 +38,6 @@ export default function GraficoReservasPorDia({ reservas }) {
     return dias
   }, [reservas, diasMostrar])
 
-  // Damos un 15% de margen superior para que el número más alto nunca choque con el techo
   const maxReal = Math.max(...datosGrafico.map((d) => d.totalPersonas), 4)
   const maxEscala = Math.ceil(maxReal * 1.15)
 
@@ -48,7 +46,6 @@ export default function GraficoReservasPorDia({ reservas }) {
 
   return (
     <div className="card shadow-sm border-0 p-3 h-100 d-flex flex-column">
-      {/* Cabecera */}
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
           <h5 className="fw-bold mb-1">
@@ -80,9 +77,7 @@ export default function GraficoReservasPorDia({ reservas }) {
         </div>
       </div>
 
-      {/* Contenedor del Gráfico con Cuadrícula */}
       <div className="my-auto px-1 position-relative">
-        {/* Líneas guía sutiles */}
         <div
           className="position-absolute w-100 d-flex flex-column justify-content-between pointer-events-none"
           style={{ height: '165px', top: '25px', left: 0, zIndex: 0 }}
@@ -92,7 +87,6 @@ export default function GraficoReservasPorDia({ reservas }) {
           <div style={{ borderBottom: '1px solid #D8D2C7', width: '100%' }}></div>
         </div>
 
-        {/* Columnas */}
         <div
           className="d-flex align-items-end justify-content-between position-relative"
           style={{ height: '190px', zIndex: 1 }}
@@ -110,7 +104,6 @@ export default function GraficoReservasPorDia({ reservas }) {
                 onMouseEnter={() => setDiaHover(item.fecha)}
                 onMouseLeave={() => setDiaHover(null)}
               >
-                {/* Número flotante */}
                 <span
                   className="small fw-bold mb-1"
                   style={{
@@ -123,10 +116,9 @@ export default function GraficoReservasPorDia({ reservas }) {
                   {item.totalPersonas}
                 </span>
 
-                {/* Barra */}
                 <div
                   style={{
-                    width: diasMostrar === 7 ? '60px' : '28px', // <-- Aquí aumentamos el grosor
+                    width: diasMostrar === 7 ? '60px' : '28px',
                     height: tieneDatos ? `${Math.max(porcentaje, 6)}%` : '0%',
                     backgroundColor: esHover ? '#246348' : '#2E7D5B',
                     borderRadius: '7px 7px 0 0',
@@ -137,7 +129,6 @@ export default function GraficoReservasPorDia({ reservas }) {
                   title={`${item.etiqueta}: ${item.totalPersonas} personas (${item.totalReservas} reservas)`}
                 ></div>
 
-                {/* Etiqueta del Día (compacta: "Hoy", "Mañana", "sáb 7", "dom 8") */}
                 <div
                   className="text-center small mt-2 w-100 text-capitalize"
                   style={{
@@ -155,7 +146,6 @@ export default function GraficoReservasPorDia({ reservas }) {
         </div>
       </div>
 
-      {/* Pie de la tarjeta */}
       <div className="small text-muted mt-auto pt-2 border-top d-flex justify-content-between align-items-center">
         <span>
           <i className="bi bi-info-circle me-1"></i>
@@ -171,3 +161,5 @@ export default function GraficoReservasPorDia({ reservas }) {
     </div>
   )
 }
+
+export default memo(GraficoReservasPorDia)

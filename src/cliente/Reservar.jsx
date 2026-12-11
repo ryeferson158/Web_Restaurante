@@ -1,11 +1,13 @@
 import FormularioReserva from '../components/FormularioReserva.jsx'
+import FormularioOpinion from '../components/FormularioOpinion.jsx'
 import { useReservas } from '../context/ReservasContext.jsx'
+import { enviarOpinion } from '../api/api.js'
 
 export default function Reservar() {
   const { agregarReserva } = useReservas()
 
-  const guardar = (datos) => {
-    const resultado = agregarReserva(datos, 'Pendiente')
+  const guardar = async (datos) => {
+    const resultado = await agregarReserva(datos, 'Pendiente')
     if (resultado.ok) {
       return { ok: true, mensaje: '¡Solicitud enviada! Cuando el restaurante verifique tu pago de adelanto, confirmará tu reserva.' }
     }
@@ -23,6 +25,10 @@ export default function Reservar() {
         <div className="col-xl-10">
           <div className="card shadow border-0 p-4">
             <FormularioReserva onGuardar={guardar} textoBoton="Enviar solicitud" />
+          </div>
+
+          <div className="card shadow-sm border-0 p-4 mt-4">
+            <FormularioOpinion onEnviar={enviarOpinion} />
           </div>
         </div>
       </div>
